@@ -1,0 +1,36 @@
+---
+# Since there exists a storage class with dynamic provision, pvc request will create a pv with the resources requested
+# and mount it with the pvc
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-stimela-big
+  namespace: stimela
+spec:
+  accessModes:
+    - ReadWriteMany # multiple pods can read and write at the same time
+  resources:
+    requests:
+      storage: 30Gi
+  storageClassName: nfs-narwhal-retain
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-fsgroup-big
+  namespace: stimela
+spec:
+  securityContext:
+    fsGroup: 202901  # GID of `p_dza` (getent group p_dza)
+  containers:
+    - name: app
+      image: busybox
+      command: ["sleep", "3600"]
+      volumeMounts:
+        - name: nfs-vol-stimela
+          mountPath: /data
+      resources: 
+  volumes:
+    - name: nfs-vol-stimela
+      persistentVolumeClaim:
+        claimName: pvc-stimela-big

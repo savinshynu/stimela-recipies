@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: data-debugger-dev
+  namespace: default #stimela
+spec:
+  containers:
+  - name: reader
+    image: ubuntu
+    command: [ "sleep", "3600" ]
+    volumeMounts:
+    - mountPath: /data
+      name: local-storage
+  volumes:
+  - name: local-storage
+    persistentVolumeClaim:
+      claimName: pvc-stimela

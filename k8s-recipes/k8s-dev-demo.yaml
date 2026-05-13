@@ -1,0 +1,101 @@
+_include: #required container images
+  - (cultcargo):
+    - casa/listobs.yml
+    - casa/flag.yml
+    - casa/plotms.yml
+    - wsclean.yml
+
+opts:
+  log:
+    dir: logs
+    nest: 2
+  backend:
+    kube:
+      context: int         # k8s context to run in, this determines which cluster to connect to etc.
+      namespace: stimela
+      debug:  # options useful during debugging
+          verbose: 0
+          log_events: 1                               # logs all k8s events to Stimela
+          save_spec: "kube.{info.fqname}.spec.yml"    # saved pod manifests for inspection
+
+      dir: /data                     # directory in pod is mounted to
+
+      volumes:   # this defines filesystem volumes of each pod
+          pvc-stimela:                  # this is a k8s PersistentVolumeClaim created for the pod in the cluster
+              capacity: 2Gi
+              mount: /data                        # ...which is mounted here in the pod, mounting point of the pod
+              at_start: must_exist             # need to have it from the beginning.
+
+      provisioning_timeout: 10                         # timeout (secs) to start a pod before giving up, 0 waits forever
+      connection_timeout: 5                           # timeout (secs) to restore lost connection
+
+      # this is the UID/GID that the pod will run as
+      user:
+          uid: 2216353 # match the user id and group id on the nfs file system on barnard to avoid inconsistencies,
+          gid: 202901  # barnard user id and group id (p_dza)
+
+
+      # some predefined pod specs. Keys are labels -- content is determined by the k8s cluster administrator
+      predefined_pod_specs:
+          default:
+              nodeSelector:
+                  kubernetes.io/hostname: dza-k8-int-worker-01
+          
+
+      # default pod type to use -- must be in predefined_pod_types
+      job_pod:
+          type: default
+
+
+# Define the recipe file
+MKtest:
+  name: Mktest
+  info: Simple CASA recipe
+
+  # Define the inputs here
+  inputs:
+    ms_test:
+      dtype: MS
+      default: /data/first.ms
+
+  steps:
+    list-data: # Listing observation
+      cab: casa.listobs
+      params:
+        ms: '{recipe.ms_test}'
+    
+    save-obs-flags: # Saving Observatory flags
+      cab: casa.flagman
+      params:
+        ms: '{recipe.ms_test}'
+        mode: save
+        versionname: OBSERVATORY_FLAGS
+    
+    flag-summ: # Print Flag summary
+      cab: casa.flagsummary
+      params:
+        ms: '{recipe.ms_test}'
+
+    
+    clean-image: # Cleaning the image
+      cab: wsclean
+      params:
+        ms: '{recipe.ms_test}'
+        prefix: test_02-stimela
+        nchan: 1
+        size: 2048
+        scale: 3.74asec
+        pol: I
+        gridder: wgridder
+        weight: briggs 0
+        niter: 1000
+
+
+    
+    
+
+
+
+
+
+

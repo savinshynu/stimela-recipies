@@ -1,0 +1,133 @@
+_include:
+  - (cultcargo):
+    - breizorro.yml
+    - casa/listobs.yml
+    - casa/flag.yml
+    - casa/plotms.yml
+    - wsclean.yml
+
+opts:
+  log:
+    dir: logs
+    nest: 2
+  backend:
+    kube:
+      context: int         # k8s context to run in, this determines which cluster to connect to etc.
+      namespace: stimela
+      debug:  # options useful during debugging
+          verbose: 0
+          log_events: 1                               # logs all k8s events to Stimela
+          save_spec: "kube.{info.fqname}.spec.yml"    # saved pod manifests for inspection
+
+      dir: /data                     # directory in pod is mounted to
+
+      volumes:   # this defines filesystem volumes of each pod
+          pvc-stimela:                  # this is a k8s PersistentVolumeClaim created for the pod in the cluster
+              capacity: 2Gi
+              mount: /data                        # ...which is mounted here in the pod, mounting point of the pod
+              at_start: must_exist             # need to have it from the beginning.
+
+      provisioning_timeout: 10                         # timeout (secs) to start a pod before giving up, 0 waits forever
+      connection_timeout: 5                           # timeout (secs) to restore lost connection
+
+      # this is the UID/GID that the pod will run as
+      user:
+          uid: 2216353 # match the user id and group id on the nfs file system on barnard to avoid inconsistencies,
+          gid: 202901  # barnard user id and group id (p_dza)
+
+      # RAM limit -- should be tweaked per-cab and per-step, really
+      #memory:
+      #    limit: 3Gi
+      
+      # CPU limit 
+      #cpu:
+      #    limit: 3
+
+      # some predefined pod specs. Keys are labels -- content is determined by the k8s cluster administrator
+      predefined_pod_specs:
+          default:
+              nodeSelector:
+                  kubernetes.io/hostname: dza-k8-int-worker-01
+          
+
+      # default pod type to use -- must be in predefined_pod_types
+      job_pod:
+          type: default
+
+
+## some cab-specific backend tweaks
+cabs:
+    breizorro: # for the CASA cab
+        backend:
+            kube:
+                job_pod:               # don't need a big pod for breizorro
+                  type: default
+                  memory:
+                      limit: 3Gi
+                  cpu:
+                      limit: 4
+
+MKtest:
+  name: Mktest
+  info: Simple CASA recipe
+
+  inputs:
+    ms_test:
+      dtype: MS
+      default: /data/first.ms
+      abbreviation: mspcp
+
+  steps:
+    list-data:
+      cab: casa.listobs
+      params:
+        ms: '{recipe.ms_test}'
+    
+    save-obs-flags:
+      cab: casa.flagman
+      params:
+        ms: '{recipe.ms_test}'
+        mode: save
+        versionname: OBSERVATORY_FLAGS
+    
+    flag-summ:
+      cab: casa.flagsummary
+      params:
+        ms: '{recipe.ms_test}'
+
+    #diagnost-plots:
+    #  cab: casa.plotms
+    #  params:
+    #    ms: '{recipe.ms_test}'
+    #    xaxis: frequency
+    #    yaxis: amp
+    #    correlation: XX, YY
+    #    ydatacolumn: data
+    #    coloraxis: corr
+    #    avgbaseline: True
+    #    uvrange: 1~100m
+    #    plotfile: test-raw-amp-freq.png
+    #    overwrite: True
+
+    clean-image:
+      cab: wsclean
+      params:
+        ms: '{recipe.ms_test}'
+        prefix: test_02-stimela
+        nchan: 1
+        size: 2048
+        scale: 3.74asec
+        pol: I
+        gridder: wgridder
+        weight: briggs 0
+        niter: 1000
+
+
+    
+    
+
+
+
+
+
+
